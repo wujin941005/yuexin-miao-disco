@@ -1,0 +1,18 @@
+# 生成的图片产物（可由 generate.py 重建）——只保留展示用的 gif
+output/frames/
+output/*.png
+
+# 调试 / 临时图（docs/preview.jpg 为 README 截图，保留入库）
+analyze/
+docs/*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 系统 / 编辑器
+.DS_Store
+.idea/
+.vscode/

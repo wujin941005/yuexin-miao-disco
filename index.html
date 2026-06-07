@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>月薪喵 · 蹦迪现场</title>
+<style>
+  :root {
+    --ink:#f3e9d8; --card:rgba(34,22,48,.74); --accent:#d08be0;
+    --cycle: 1.12s;        /* 一个蹦迪循环时长，由速度滑块驱动 */
+    --beat: 0.56s;         /* 一拍时长 */
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; min-height: 100vh; overflow-x: hidden;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink); background: #0c0716;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* 背景霓虹呼吸 + 整体色相流动 */
+  body::before {
+    content: ""; position: fixed; inset: -25%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(38% 46% at 22% 18%, rgba(214,80,210,.32), transparent 70%),
+      radial-gradient(38% 46% at 78% 22%, rgba(70,180,255,.30), transparent 70%),
+      radial-gradient(46% 50% at 50% 92%, rgba(120,255,170,.20), transparent 70%);
+    animation: bgpulse var(--cycle) ease-in-out infinite;
+  }
+  @keyframes bgpulse { 0%,100%{opacity:.6;} 50%{opacity:1;} }
+
+  h1 { margin: 16px 0 2px; font-size: 26px; letter-spacing: 2px; z-index: 6;
+       text-shadow: 0 0 16px rgba(208,139,224,.8); }
+  .sub { color: #c0a6da; font-size: 13px; margin-bottom: 12px; z-index: 6; }
+
+  .panel {
+    z-index: 7; position: sticky; top: 10px;
+    background: var(--card); border: 1px solid rgba(255,255,255,.14); border-radius: 14px;
+    padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: center;
+    box-shadow: 0 6px 26px rgba(0,0,0,.45); backdrop-filter: blur(8px);
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  .ctrl label { color: #c0a6da; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  button {
+    font: inherit; font-size: 14px; cursor: pointer; border: none; border-radius: 10px;
+    padding: 8px 14px; background: var(--accent); color: #2a1530; font-weight: 600;
+    transition: transform .05s, filter .15s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  button.ghost { background: rgba(255,255,255,.12); color: var(--ink); }
+  button.on { background: #6ee7a8; color:#0c2a1a; box-shadow:0 0 0 2px rgba(255,255,255,.35) inset, 0 0 12px rgba(110,231,168,.55); }
+  /* 文字会切换的按钮固定宽度，避免切换时尺寸跳动 */
+  #bgm { min-width: 104px; text-align: center; }
+  #mic-btn { min-width: 92px; text-align: center; }
+  button.mini { padding: 6px 11px; font-size: 13px; font-weight: 500; }
+  button.mini.sel { background: var(--accent); color:#2a1530; font-weight:700;
+    box-shadow:0 0 0 2px rgba(255,255,255,.4) inset, 0 0 12px rgba(208,139,224,.6); }
+  input[type=range] { width: 130px; accent-color: var(--accent); }
+  .val { font-variant-numeric: tabular-nums; min-width: 42px; text-align: right; }
+  .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+  .chip { font-size: 13px; color:#c0a6da; padding:6px 10px; border-radius:10px;
+          background:rgba(255,255,255,.08); }
+  .chip b { color: var(--ink); }
+
+  /* ===== 舞台 ===== */
+  #scene {
+    position: relative; z-index: 2; width: 100%; max-width: 1100px;
+    flex: 1 1 auto; min-height: 460px; margin-top: 8px; overflow: hidden;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+
+  /* 旋转 god-ray 光扇 */
+  .rays { position:absolute; top:-40%; left:50%; width:160%; height:160%;
+          transform:translateX(-50%); z-index:1; pointer-events:none; mix-blend-mode:screen;
+          background: repeating-conic-gradient(from 0deg at 50% 18%,
+            rgba(255,255,255,.10) 0deg 6deg, transparent 6deg 16deg);
+          animation: spinrays calc(var(--cycle)*10) linear infinite; opacity:.5; }
+  @keyframes spinrays { to { transform: translateX(-50%) rotate(360deg); } }
+
+  /* 彩色光束 */
+  .lights { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden; }
+  .beam {
+    position:absolute; top:-6%; left:50%; width:120px; height:135%;
+    transform-origin:top center; mix-blend-mode:screen; filter:blur(2px);
+    clip-path: polygon(46% 0, 54% 0, 100% 100%, 0% 100%);
+    animation-timing-function: ease-in-out; animation-iteration-count: infinite;
+  }
+  .beam.b1{background:linear-gradient(rgba(255,70,210,.95),transparent 80%); animation-name:sA; animation-duration:calc(var(--cycle)*2);}
+  .beam.b2{background:linear-gradient(rgba(70,200,255,.95),transparent 80%); animation-name:sB; animation-duration:calc(var(--cycle)*2);}
+  .beam.b3{background:linear-gradient(rgba(150,255,140,.9),transparent 80%); animation-name:sA; animation-duration:calc(var(--cycle)*3); animation-direction:reverse;}
+  .beam.b4{background:linear-gradient(rgba(255,200,70,.9),transparent 80%);  animation-name:sB; animation-duration:calc(var(--cycle)*3); animation-direction:reverse;}
+  .beam.b5{background:linear-gradient(rgba(120,120,255,.85),transparent 80%);animation-name:sA; animation-duration:calc(var(--cycle)*4);}
+  .beam.b6{background:linear-gradient(rgba(255,120,90,.85),transparent 80%); animation-name:sB; animation-duration:calc(var(--cycle)*4); animation-direction:reverse;}
+  @keyframes sA{0%{transform:rotate(-48deg);}50%{transform:rotate(44deg);}100%{transform:rotate(-48deg);}}
+  @keyframes sB{0%{transform:rotate(46deg);}50%{transform:rotate(-46deg);}100%{transform:rotate(46deg);}}
+
+  /* 激光线 */
+  .laser{position:absolute;left:-10%;width:120%;height:2px;z-index:3;mix-blend-mode:screen;
+         filter:blur(.4px) drop-shadow(0 0 6px currentColor);opacity:.8;}
+  .laser.l1{top:34%;color:#ff4fd8;background:currentColor;animation:laser1 calc(var(--cycle)*2.5) ease-in-out infinite;}
+  .laser.l2{top:52%;color:#4fe0ff;background:currentColor;animation:laser2 calc(var(--cycle)*3.2) ease-in-out infinite;}
+  .laser.l3{top:44%;color:#9dff6a;background:currentColor;animation:laser1 calc(var(--cycle)*4) ease-in-out infinite reverse;}
+  @keyframes laser1{0%,100%{transform:rotate(-10deg) translateY(-30px);}50%{transform:rotate(9deg) translateY(40px);}}
+  @keyframes laser2{0%,100%{transform:rotate(8deg) translateY(20px);}50%{transform:rotate(-9deg) translateY(-26px);}}
+
+  /* 迪斯科球 */
+  .ball{position:absolute;top:10px;left:50%;margin-left:-23px;z-index:4;width:46px;height:46px;border-radius:50%;
+        background:radial-gradient(circle at 35% 30%, #fff, #cfe8ff 24%, #6aa0d0 60%, #2c4a6e 100%);
+        box-shadow:0 0 26px rgba(150,210,255,.85);}
+  .ball::before{content:"";position:absolute;inset:0;border-radius:50%;
+        background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 6px,transparent 6px 7px),
+        repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 6px,transparent 6px 7px);
+        animation:spin2 calc(var(--cycle)*3) linear infinite;}
+  @keyframes spin2{to{transform:rotate(360deg);}}
+  .ball-rope{position:absolute;top:-38px;left:50%;width:2px;height:40px;background:rgba(255,255,255,.4);z-index:4;}
+
+  /* 透视地板 + 光环 */
+  .floor{position:absolute;bottom:0;left:50%;z-index:1;width:240%;height:66%;
+         transform:translateX(-50%) perspective(680px) rotateX(60deg);transform-origin:bottom center;
+         background:linear-gradient(rgba(60,20,90,0),rgba(70,20,110,.6)),
+           repeating-linear-gradient(90deg,transparent 0 44px,rgba(225,130,255,.55) 44px 46px),
+           repeating-linear-gradient(0deg, transparent 0 44px,rgba(120,200,255,.5) 44px 46px);
+         box-shadow:0 0 70px rgba(190,100,255,.45) inset;
+         animation:floorpulse var(--beat) ease-in-out infinite;}
+  @keyframes floorpulse{0%,100%{filter:brightness(.8);}50%{filter:brightness(1.45);}}
+  .ring{position:absolute;bottom:6%;left:50%;width:46%;height:46%;transform:translateX(-50%);
+        border-radius:50%;z-index:1;pointer-events:none;mix-blend-mode:screen;
+        background:radial-gradient(closest-side, rgba(255,150,240,.0) 60%, rgba(255,150,240,.5) 78%, transparent 82%);
+        animation:ringpulse var(--beat) ease-out infinite;}
+  @keyframes ringpulse{0%{transform:translateX(-50%) scale(.7);opacity:.2;}50%{opacity:.9;}100%{transform:translateX(-50%) scale(1.15);opacity:0;}}
+
+  /* 粒子/音符 */
+  #fx{position:absolute;inset:0;z-index:5;pointer-events:none;}
+
+  /* 节拍柔和脉冲（避免硬频闪导致的闪烁） */
+  #beatflash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;
+             background:radial-gradient(62% 60% at 50% 82%, rgba(255,240,200,.28), transparent 72%);
+             transition:opacity .18s ease-out;}
+
+  /* 暗角 */
+  .vignette{position:absolute;inset:0;z-index:8;pointer-events:none;
+            box-shadow: inset 0 0 160px 40px rgba(0,0,0,.65);}
+
+  /* ===== 登台唱歌的主唱月薪猫 ===== */
+  .spotlight{position:absolute;top:-2%;left:50%;width:240px;height:120%;
+    transform:translateX(-50%);z-index:6;pointer-events:none;mix-blend-mode:screen;
+    display:none;filter:blur(3px);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
+    background:linear-gradient(rgba(255,248,200,.62),rgba(255,238,170,.12) 68%,transparent 82%);
+    animation:floorpulse var(--beat) ease-in-out infinite;}
+  .spotlight.show{display:block;}
+  .singer{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);z-index:9;display:none;}
+  .singer.show{display:block;}
+  .singer .riser{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);
+    width:130%;height:22px;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(255,240,170,.55),transparent);}
+  #singerCat{image-rendering:pixelated;display:block;
+    filter:drop-shadow(0 0 18px rgba(255,240,170,.75)) drop-shadow(0 8px 8px rgba(0,0,0,.5));
+    animation:singbob var(--beat) ease-in-out infinite;}
+  @keyframes singbob{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-10px) scale(1.04);}}
+  /* ===== 立式落地麦克风 ===== */
+  .micstand{position:absolute;left:50%;bottom:-14%;z-index:11;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;
+    filter:drop-shadow(0 6px 8px rgba(0,0,0,.5));}
+  /* 网罩球头 */
+  .micstand .mhead{position:relative;width:28px;height:32px;z-index:2;overflow:hidden;
+    border-radius:50% 50% 47% 47%;
+    background:radial-gradient(circle at 34% 25%,rgba(255,255,255,.95),rgba(255,255,255,0) 24%),
+      radial-gradient(circle at 50% 42%,#dfe5ea,#9aa2ab 56%,#454b53 100%);
+    box-shadow:inset 0 -5px 7px rgba(0,0,0,.4),inset 0 3px 5px rgba(255,255,255,.55),0 0 10px rgba(180,220,255,.25);}
+  .micstand .mhead::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.55;
+    background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.3) 0 1px,transparent 1px 4px),
+      repeating-linear-gradient(-45deg,rgba(0,0,0,.3) 0 1px,transparent 1px 4px);}
+  .micstand .mhead::after{content:"";position:absolute;left:17%;top:9%;width:26%;height:58%;border-radius:50%;
+    transform:rotate(16deg);background:linear-gradient(rgba(255,255,255,.9),transparent);filter:blur(1px);}
+  /* 卡座/夹子 */
+  .micstand .mclip{width:10px;height:9px;margin-top:-2px;border-radius:3px;z-index:2;
+    background:linear-gradient(90deg,#16191c,#9aa0a7 50%,#16191c);box-shadow:0 1px 2px rgba(0,0,0,.5);}
+  /* 立杆 */
+  .micstand .mpole{width:6px;height:96px;border-radius:3px;margin-top:-1px;
+    background:linear-gradient(90deg,#1c1f23 0%,#7e858d 44%,#cdd3da 52%,#5b6168 60%,#1c1f23 100%);}
+  /* 圆底座 */
+  .micstand .mbase{width:52px;height:14px;border-radius:50%;margin-top:-2px;
+    background:radial-gradient(ellipse at 50% 32%,#cdd3da,#5b6168 58%,#21242a 100%);
+    box-shadow:0 4px 7px rgba(0,0,0,.55);}
+
+  /* 猫群 */
+  #stage{position:absolute;inset:0;z-index:7;pointer-events:none;}
+  .cat{position:absolute;image-rendering:pixelated;filter:drop-shadow(0 7px 7px rgba(0,0,0,.5));}
+
+  /* 关闭灯光秀 -> 奶油底 */
+  body.plain{background:#fbf3e6;color:#5a4636;}
+  body.plain::before,body.plain .rays,body.plain .lights,body.plain .laser,
+  body.plain .ball,body.plain .ball-rope,body.plain .floor,body.plain .ring,
+  body.plain #beatflash,body.plain .vignette,body.plain .spotlight{display:none;}
+  body.plain #singerCat{filter:drop-shadow(0 6px 6px rgba(0,0,0,.25));}
+  body.plain h1{text-shadow:none;}
+  body.plain .panel{background:#fff8ee;border-color:#ecd9bd;color:#5a4636;}
+  body.plain .ctrl label,body.plain .sub,body.plain .chip{color:#9b8366;}
+  body.plain .chip{background:#efe2cd;} body.plain .chip b{color:#5a4636;}
+  body.plain button.ghost{background:#efe2cd;color:#5a4636;}
+</style>
+</head>
+<body>
+  <h1>🪩 月薪喵 · 蹦迪现场</h1>
+  <div class="sub">捂嘴含泪，照样蹦迪 —— 像素风</div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="add">➕ 加一只</button>
+      <button id="rm" class="ghost">➖ 减一只</button>
+      <button id="clear" class="ghost">清空</button>
+    </div>
+    <div class="ctrl">
+      <label>速度（蹦迪节奏）</label>
+      <div class="row"><input id="speed" type="range" min="0.2" max="3" step="0.05" value="1" /><span class="val" id="speedVal">1.0×</span></div>
+    </div>
+    <div class="ctrl">
+      <label>伴舞规模</label>
+      <div class="row">
+        <button class="ghost mini" data-mode="team">小队</button>
+        <button class="ghost mini" data-mode="row">一排</button>
+        <button class="ghost mini" data-mode="sea">喵海</button>
+      </div>
+    </div>
+    <div class="row">
+      <button id="mic-btn" class="ghost">🎤 登台</button>
+      <button id="bgm" class="ghost" title="点击：播放 / 暂停　·　右键：换音乐">🎵 选音乐</button>
+      <input id="file" type="file" accept="audio/*" hidden />
+    </div>
+    <label class="toggle"><input type="checkbox" id="lights" checked /> 🪩 灯光秀</label>
+    <label class="toggle"><input type="checkbox" id="chaos" /> 各跳各的</label>
+    <label class="toggle"><input type="checkbox" id="flip" checked /> 镜像交错</label>
+    <span class="chip">现场 <b id="num">0</b> 只</span>
+  </div>
+
+  <div id="scene">
+    <div class="rays"></div>
+    <div class="lights">
+      <span class="beam b1"></span><span class="beam b2"></span><span class="beam b3"></span>
+      <span class="beam b4"></span><span class="beam b5"></span><span class="beam b6"></span>
+    </div>
+    <span class="laser l1"></span><span class="laser l2"></span><span class="laser l3"></span>
+    <div class="ball-rope"></div><div class="ball"></div>
+    <div class="floor"></div><div class="ring"></div>
+    <canvas id="fx"></canvas>
+    <div id="beatflash"></div>
+    <div id="spotlight" class="spotlight"></div>
+    <div id="stage"></div>
+    <div id="singer" class="singer">
+      <div class="riser"></div>
+      <canvas id="singerCat"></canvas>
+      <div class="micstand">
+        <div class="mhead"></div><div class="mclip"></div>
+        <div class="mpole"></div><div class="mbase"></div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+
+  <audio id="audio" loop></audio>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage=$('stage'), numEl=$('num'), speed=$('speed'), speedVal=$('speedVal'),
+        chaos=$('chaos'), flip=$('flip'),
+        lights=$('lights'), scene=$('scene'), fx=$('fx'), beatflash=$('beatflash');
+  const CAT = 110;          // 伴舞猫固定尺寸（主唱按 1.7× 放大）
+
+  // ---------- 帧预加载 ----------
+  const FRAME_PERIOD_MS = 40 * 28;      // 28 帧 × 40ms = 一个完整循环
+  const frames = [];
+  function probe(i){ const img=new Image();
+    img.onload=()=>{frames[i]=img; probe(i+1); start();};
+    img.onerror=()=>start();
+    img.src=`output/frames/frame_${String(i).padStart(2,'0')}.png`; }
+
+  // ---------- 猫群 ----------
+  const cats=[];
+  let rseed=98765; const rnd=()=>{rseed=(rseed*1103515245+12345)&0x7fffffff; return rseed/0x7fffffff;};
+  function makeCat(){ const cv=document.createElement('canvas'); cv.className='cat';
+    const ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false;
+    cats.push({cv,ctx,phase:rnd(),speedMul:0.7+rnd()*0.8,mirror:false});
+    stage.appendChild(cv); layout(); }
+  function removeCat(){ const c=cats.pop(); if(c) c.cv.remove(); layout(); }
+  // 每排可容纳的偶数只数（左右对称），随窗宽自适应；布局与档位共用同一来源
+  function perRowNow(){ let p=Math.max(6, Math.floor((scene.clientWidth||1000)/(CAT*0.86))); if(p%2) p--; return p; }
+  let crowdMode=null;            // 'team' | 'row' | 'sea' | null(手动微调)
+  function markMode(){ document.querySelectorAll('[data-mode]').forEach(b=>
+    b.classList.toggle('sel', b.dataset.mode===crowdMode)); }
+
+  function layout(){
+    // 纵深分排站位：像真蹦迪现场，往舞台里一排排铺开，越后排越小、越高、越暗
+    const n=cats.length;
+    const W=(scene.clientWidth||1000), Hs=(scene.clientHeight||600);
+    const perRow=perRowNow();         // 偶数，保证每排左右数量相等
+    // 透视景深：地平线固定在地板可视远边之内（与窗口宽度无关，绝不飞出地板）
+    const frontBottom=Hs*0.02, horizon=Hs*0.26, band=horizon-frontBottom, depthK=0.6;
+    const gapHalf0 = singing ? Math.round(CAT*0.62) : 0;   // 给主唱留出的中央半宽（贴合身形）
+    cats.forEach((c,i)=>{
+      const row=Math.floor(i/perRow), col=i%perRow;
+      const scale=Math.max(0.30, Math.pow(0.82,row));   // 后排透视缩小
+      const w=Math.round(CAT*scale);
+      const spacing=w*0.9;
+      // 每排都以主唱为中心、成对向外对称（避让宽度随纵深收窄）——任何一排都不会有猫躲到主唱身后
+      const gapHalfRow=gapHalf0*Math.pow(0.6,row);
+      const side=(col%2===0)?1:-1, rank=Math.floor(col/2);
+      const cx=W/2 + side*(gapHalfRow + (rank+0.5)*spacing);
+      const x=Math.round(cx - w/2);
+      // 渐近地平线：row 越大越靠近 horizon，但到不了，始终踩在地板上
+      const bottom=Math.round(frontBottom + band*(1-Math.pow(depthK,row)));
+      const bright=Math.max(0.45,1-row*0.14).toFixed(2);    // 后排变暗(景深雾感)
+      const op=Math.max(0.5, 1-row*0.13).toFixed(2);
+      const sh=Math.round(6*scale);
+      c.cv.width=w; c.cv.height=w; c.cv.style.width=w+'px'; c.cv.style.height=w+'px';
+      c.cv.style.left=x+'px'; c.cv.style.bottom=bottom+'px';
+      c.cv.style.zIndex=String(100-row); c.cv.style.opacity=op;
+      c.cv.style.filter=`drop-shadow(0 ${sh}px ${sh}px rgba(0,0,0,.45)) brightness(${bright})`;
+      c.ctx.imageSmoothingEnabled=false;
+      c.mirror=flip.checked&&(col%2===1);
+    });
+    numEl.textContent=n; markMode(); layoutSinger();
+  }
+
+  // ---------- 登台主唱 ----------
+  const singerEl=$('singer'), singerCv=$('singerCat'), singerCtx=singerCv.getContext('2d'),
+        micBtn=$('mic-btn'), spotlight=$('spotlight');
+  singerCtx.imageSmoothingEnabled=false;
+  let singing=false, lastSing=-1e9;
+  function layoutSinger(){ const px=Math.round(CAT*1.7);
+    singerCv.width=px;singerCv.height=px;singerCv.style.width=px+'px';singerCv.style.height=px+'px';
+    singerCtx.imageSmoothingEnabled=false; }
+  function singNotes(){ if(!frames.length) return;
+    const cx=fx.width/2, cy=fx.height*0.5;
+    const colors=['#fff3b0','#ff9de0','#9de0ff','#b6ffb0','#d6b6ff'];
+    const notes=['♪','♫','♩','🎶','🎵'];
+    for(let i=0;i<4;i++){ particles.push({x:cx+(Math.random()-0.5)*60, y:cy+(Math.random()-0.5)*20,
+      vx:(Math.random()-0.35)*1.8, vy:-1.6-Math.random()*1.8, life:1,
+      c:colors[i%colors.length], t:notes[(Math.random()*notes.length)|0],
+      s:16+Math.random()*16, rot:(Math.random()-0.5)*0.5}); }
+    if(particles.length>PMAX) particles=particles.slice(-PMAX); }
+
+  // ---------- 节拍 -> CSS 变量 ----------
+  const BEATS_PER_CYCLE=2;
+  function periodMs(){ return FRAME_PERIOD_MS/(+speed.value); }
+  function syncBeat(){
+    const p=periodMs()/1000;
+    document.documentElement.style.setProperty('--cycle', p.toFixed(3)+'s');
+    document.documentElement.style.setProperty('--beat', (p/BEATS_PER_CYCLE).toFixed(3)+'s');
+  }
+
+  // ---------- 像素猫动画 + 粒子 ----------
+  const fctx=fx.getContext('2d'); let particles=[];
+  function sizeFx(){ fx.width=scene.clientWidth; fx.height=scene.clientHeight; }
+  const PMAX=110;                       // 粒子上限（控性能）
+  function spawnBurst(){ // 踩拍时撒一波音符/亮点
+    if(!lights.checked) return;
+    const colors=['#ff7fe0','#7fe0ff','#9dff8a','#ffd97f','#b69dff'];
+    const notes=['♪','♫','✦','✧','💸'];
+    for(let i=0;i<5;i++){
+      particles.push({x:fx.width*(0.2+0.6*Math.random()), y:fx.height*0.86,
+        vx:(Math.random()-0.5)*1.4, vy:-1.4-Math.random()*2.2, life:1,
+        c:colors[i%colors.length], t:notes[(Math.random()*notes.length)|0],
+        s:12+Math.random()*14, rot:(Math.random()-0.5)*0.4});
+    }
+    if(particles.length>PMAX) particles=particles.slice(-PMAX);
+  }
+  function drawFx(){
+    fctx.clearRect(0,0,fx.width,fx.height);
+    for(const p of particles){
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.02; p.life-=0.012;
+      if(p.life<=0) continue;
+      fctx.globalAlpha=Math.max(0,p.life);
+      fctx.font=`${p.s}px sans-serif`; fctx.fillStyle=p.c;
+      fctx.fillText(p.t,p.x,p.y);     // 不用 shadowBlur，避免高开销
+    }
+    fctx.globalAlpha=1;
+    particles=particles.filter(p=>p.life>0 && p.y>-30);
+  }
+
+  let t0=null, lastBeat=-1e9;
+  function frameIndexFor(cat,tMs){ if(!frames.length) return 0;
+    const mul=chaos.checked?cat.speedMul:1, phase=chaos.checked?cat.phase:0;
+    const cyc=(tMs*(+speed.value)*mul)/FRAME_PERIOD_MS+phase;
+    return Math.floor(cyc*frames.length)%frames.length; }
+  function tick(ts){ if(t0===null)t0=ts; const tMs=ts-t0;
+    for(const cat of cats){ const img=frames[frameIndexFor(cat,tMs)]; if(!img) continue;
+      const{ctx,cv}=cat; ctx.clearRect(0,0,cv.width,cv.height);
+      if(cat.mirror){ctx.save();ctx.translate(cv.width,0);ctx.scale(-1,1);ctx.drawImage(img,0,0,cv.width,cv.height);ctx.restore();}
+      else ctx.drawImage(img,0,0,cv.width,cv.height); }
+    if(singing && frames.length){
+      const idx=Math.floor(((tMs*(+speed.value))/FRAME_PERIOD_MS)*frames.length)%frames.length;
+      singerCtx.clearRect(0,0,singerCv.width,singerCv.height);
+      singerCtx.drawImage(frames[idx],0,0,singerCv.width,singerCv.height);
+      if(tMs-lastSing > periodMs()/2){ singNotes(); lastSing=tMs; }
+    }
+    // 节拍视觉：粒子 + 闪光，纯靠速度节奏驱动（与音频无关）
+    if(lights.checked){ const bd=periodMs()/BEATS_PER_CYCLE;
+      if(tMs-lastBeat>=bd){ lastBeat=tMs; spawnBurst();
+        beatflash.style.opacity='0.32'; setTimeout(()=>beatflash.style.opacity='0',120); } }
+    drawFx(); requestAnimationFrame(tick); }
+
+  // ---------- BGM（音乐由使用者自行提供，本项目不内置/不合成任何音频） ----------
+  // 把你的音乐文件路径填到这里作为默认 BGM；留空则点「♪ 选音乐」临时加载本地文件。
+  const BGM_SRC = '我真的特别爱你.mp3';   // 默认 BGM（换歌：改这里，或右键 BGM 按钮临时选）
+  const audio=$('audio'), bgmBtn=$('bgm'), file=$('file');
+  if (BGM_SRC) audio.src = BGM_SRC;
+  // 单按钮自适应：无歌→选音乐；有歌→播放/暂停；右键→换音乐
+  function refreshBgm(){
+    if(!audio.src){ bgmBtn.textContent='🎵 选音乐'; bgmBtn.classList.remove('on'); }
+    else if(audio.paused){ bgmBtn.textContent='▶ BGM'; bgmBtn.classList.remove('on'); }
+    else { bgmBtn.textContent='⏸ BGM'; bgmBtn.classList.add('on'); }
+  }
+  bgmBtn.onclick=()=>{
+    if(!audio.src){ file.click(); return; }            // 还没有音乐 -> 选一个
+    if(audio.paused) audio.play().catch(()=>{}); else audio.pause();
+  };
+  bgmBtn.oncontextmenu=e=>{ e.preventDefault(); file.click(); };  // 右键换音乐
+  file.onchange=e=>{ const f=e.target.files[0]; if(!f) return;
+    audio.src=URL.createObjectURL(f); audio.play().catch(()=>{}); };
+  audio.onplay=refreshBgm; audio.onpause=refreshBgm;
+  refreshBgm();
+
+  // ---------- 启动 ----------
+  let started=false;
+  function start(){ if(started||!frames.length) return; started=true;
+    syncBeat(); sizeFx();
+    setSinging(true);                 // 默认主唱登台
+    applyMode('sea');                 // 默认就是喵海
+    requestAnimationFrame(tick); }    // 灯光默认开；BGM 已配好但默认不自动播放
+
+  $('add').onclick=()=>{ crowdMode=null; makeCat(); };
+  $('rm').onclick=()=>{ crowdMode=null; removeCat(); };
+  $('clear').onclick=()=>{ while(cats.length) removeCat(); };
+  speed.oninput=()=>{ speedVal.textContent=(+speed.value).toFixed(1)+'×'; syncBeat(); };
+  function setCrowd(n){ n=Math.max(0,n|0); while(cats.length<n) makeCat(); while(cats.length>n) removeCat(); }
+  function applyMode(mode){ crowdMode=mode; const pr=perRowNow();
+    setCrowd(mode==='team'?2 : mode==='row'?pr : pr*3); markMode(); }
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>applyMode(b.dataset.mode));
+  flip.onchange=layout;
+  lights.onchange=()=>{ document.body.classList.toggle('plain',!lights.checked);
+    spotlight.classList.toggle('show', singing && lights.checked); };
+  function setSinging(on){ singing=on; micBtn.classList.toggle('on',on);
+    singerEl.classList.toggle('show',on);
+    spotlight.classList.toggle('show', on && lights.checked); layout(); }
+  micBtn.onclick=()=>setSinging(!singing);
+  window.addEventListener('resize',()=>{ sizeFx(); layout(); });
+
+  probe(0);
+})();
+</script>
+</body>
+</html>
